@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review evidence · SecAudit</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/evidence-review.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="secondary evidence-link" href="/">Back to dashboard</a>
+    <span class="pill">Local evidence review</span>
+  </header>
+  <main class="evidence-workspace">
+    <div class="page-heading">
+      <div>
+        <h1>Review evidence</h1>
+        <p>Build an OWASP Top 10 report from the evidence you already have.</p>
+      </div>
+    </div>
+    <section class="panel evidence-form-panel" aria-labelledby="evidence-title">
+      <h2 id="evidence-title">Start an assessment report</h2>
+      <form id="evidence-form">
+        <label for="evidence-asset">Application URL</label>
+        <input id="evidence-asset" type="url" placeholder="https://app.example.com" maxlength="2048" required>
+        <p class="muted">SecAudit uses this URL as a label. It omits the query and fragment and makes no requests to the app.</p>
+        <label for="evidence-input">Evidence JSON <span class="optional">optional</span></label>
+        <input id="evidence-input" type="file" accept=".json,application/json">
+        <p class="muted">Use a SecAudit findings export or the template. Up to 2 MiB and 500 findings. The file stays in this browser tab.</p>
+        <button id="download-template" class="text-button evidence-template" type="button">Download evidence template</button>
+        <div class="dialog-actions">
+          <button type="submit" class="primary" id="build-evidence-report">Build report</button>
+        </div>
+        <p id="evidence-error" class="form-error" role="alert" hidden></p>
+      </form>
+    </section>
+    <section id="evidence-report" hidden aria-labelledby="evidence-report-title">
+      <div class="page-heading">
+        <div>
+          <h2 id="evidence-report-title" tabindex="-1">Evidence report</h2>
+          <p id="evidence-report-summary"></p>
+        </div>
+        <button type="button" class="secondary" id="download-evidence-report">Download JSON report</button>
+      </div>
+      <section class="panel" aria-labelledby="evidence-coverage-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="evidence-coverage-title">OWASP Top 10:2025 coverage</h2>
+            <p>Imported findings need review. Categories without mapped findings show as not assessed.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th scope="col">Category</th><th scope="col">Status</th><th scope="col">Findings</th><th scope="col">Evidence to review</th></tr>
+            </thead>
+            <tbody id="evidence-coverage"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel evidence-findings-panel" aria-labelledby="evidence-findings-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="evidence-findings-title">Imported findings</h2>
+            <p>Check the evidence before acting on a finding or sharing the report.</p>
+          </div>
+        </div>
+        <div id="evidence-findings"></div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

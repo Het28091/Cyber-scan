@@ -22,6 +22,12 @@ class BoundedHTTPServer(ThreadingHTTPServer):
         try: super().process_request_thread(request,client_address)
         finally: self.slots.release()
 
+EVIDENCE_REVIEW_ASSETS = {
+    '/evidence-review': ('evidence-review.html', 'text/html; charset=utf-8'),
+    '/static/evidence-review.js': ('evidence-review.js', 'text/javascript; charset=utf-8'),
+    '/static/evidence-report.js': ('evidence-report.js', 'text/javascript; charset=utf-8'),
+}
+
 DOWNLOADS={'inventory.json','technical.html','technical.md','technical.pdf','executive.html','executive.pdf','findings.json','findings.csv','findings.sarif','coverage.csv','framework-mappings.csv','sbom.cdx.json','external-sbom.cdx.json','assets.json','preflight_report.json','preflight_report.txt','remediation-retest.md','run.json','audit.jsonl','ai-suggestions.json','operator-review.json'}
 def serve(root,port=8765):
     root=Path(root).resolve();root.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -56,12 +62,16 @@ def serve(root,port=8765):
             if mutation and (any(len(self.headers.get_all(k,[]))!=1 for k in ('Origin','X-CSRF-Token')) or self.headers.get('Origin') not in (f'http://127.0.0.1:{port}',f'http://localhost:{port}') or not secrets.compare_digest(self.headers.get('X-CSRF-Token','').encode('utf-8'),csrf.encode('ascii'))):
                 self.send_error(403);return False
             return True
-        def send(self,data,kind='application/json',code=200,filename=None):
+        def send(self,data,kind='application/json',code=200,filename=None,*,offline_page=False):
             # Report bytes are already serialized and redacted at persistence time.
             if kind=='application/json' and not isinstance(data,bytes): data=json.dumps(redact(data)).encode()
             if isinstance(data,str): data=data.encode('utf-8')
             self.send_response(code);self.send_header('Content-Type',kind);self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer')
-            self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+            request_source = "'none'" if offline_page else "'self'"
+            self.send_header('Content-Security-Policy',
+                             "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+                             f"connect-src {request_source}; object-src 'none'; frame-ancestors 'none'; "
+                             f"base-uri 'none'; form-action {request_source}")
             if filename: self.send_header('Content-Disposition','attachment; filename="'+filename+'"')
             self.end_headers();self.wfile.write(data)
         def do_GET(self):
@@ -72,6 +82,10 @@ def serve(root,port=8765):
                     name='index.html' if path=='/' else path.split('/')[-1]
                     kind={'index.html':'text/html; charset=utf-8','app.js':'text/javascript; charset=utf-8','style.css':'text/css; charset=utf-8'}[name]
                     self.send((static/name).read_bytes(),kind);return
+                if path in EVIDENCE_REVIEW_ASSETS:
+                    name, kind = EVIDENCE_REVIEW_ASSETS[path]
+                    self.send((static/name).read_bytes(), kind, offline_page=(path == '/evidence-review'))
+                    return
                 if path=='/api/bootstrap':
                     from .dashboard_config import presets
                     self.send({'csrf':csrf,'version':__version__,'presets':presets(),'network':'Local dashboard','max_upload_bytes':10_000_000});return

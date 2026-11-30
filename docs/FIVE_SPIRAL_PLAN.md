@@ -7,6 +7,12 @@ Baseline and current status: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Working agreement
 
+**30 November evidence-review continuation (S2-03 / S2-05):** the dashboard has
+a local evidence report with a URL-only path, optional JSON findings import and
+OWASP Top 10:2025 coverage. Implementation is IMPLEMENTED_UNVERIFIED. Browser
+regression coverage is prepared for CI. The lab walkthrough and remaining
+S3-04 benchmark work are in [evidence review](EVIDENCE_REVIEW.md).
+
 **Current owner direction, 10 October:** target a deliverable by 12 October;
 continue blind implementation and leave testing to the owner. No further manual
 agent-run tests, scans, provider calls or acceptance exercises until requested.

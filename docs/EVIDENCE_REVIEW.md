@@ -1,0 +1,51 @@
+# Offline evidence review
+
+Open the dashboard and choose **Review evidence**. Enter the application URL
+and select **Build report**. You can optionally supply a single JSON file.
+
+The URL identifies the application in the report. The query string and fragment
+are omitted, and a URL containing username or password information is rejected.
+The page processes the file in the browser. Download the generated report before
+leaving the page if you want to keep it.
+
+## Supported evidence
+
+| Input | What SecAudit uses |
+| --- | --- |
+| URL only | A report for the named application with all ten categories marked **Not assessed**. |
+| `secaudit-evidence-v1` template | User-provided findings with an OWASP category, severity, title, location, evidence summary and remediation. |
+| SecAudit `findings.json` or `run.json` | Existing findings. Supported built-in rule IDs map to a category and all other findings are kept as **Unmapped**. |
+
+Choose **Download evidence template** to get an example. Replace its synthetic
+finding with your own reviewed evidence. The file limit is 2 MiB and 500 findings.
+Use the category IDs `A01` through `A10` and one of `CRITICAL`, `HIGH`,
+`MEDIUM`, `LOW`, and `INFO` for severity. Remove credentials and sensitive
+data from your evidence before exporting it.
+
+The category list follows [OWASP Top 10:2025](https://owasp.org/Top10/2025/).
+A category with mapped findings shows **Needs review**. A category with no mapped
+findings shows **Not assessed**, including when the supplied file is empty.
+These labels describe the evidence available for review. The report does not
+validate imported findings or verify the application's controls.
+
+## Juice Shop walkthrough
+
+1. Enter the URL of your local Juice Shop instance, such as
+   `http://127.0.0.1:3000`. Build a URL-only report and check that all ten
+   categories show **Not assessed**.
+2. Download and import the synthetic template. Build the report again and check
+   that A02 shows **Needs review**, the other nine show **Not assessed**, and the
+   finding displays the supplied location, evidence and recommended fix.
+3. Download the JSON report and check that it records the asset label, imported
+   finding, and the ten category statuses. To review actual Juice Shop evidence,
+   replace the template's synthetic finding with your own redacted review notes.
+
+## Benchmark work remaining
+
+The browser regression covers the URL-only report, malformed JSON, template
+import, OWASP status changes, and JSON export. The walkthrough is a reporting
+fixture. A future benchmark checkpoint needs pinned app versions and reviewed
+expected results for real source, configuration, and existing findings. Start
+with Juice Shop, add OWASP Benchmark positive and clean cases, then add WebGoat
+evidence. Record detection precision, recall, and unsupported cases separately
+from the reporting workflow result.

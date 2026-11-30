@@ -1,5 +1,12 @@
 # Project completion status
 
+**30 November 2026 — dashboard evidence checkpoint:** the offline URL-to-report
+workflow and evidence import are IMPLEMENTED_UNVERIFIED against base
+`3304018` (S2-03 / S2-05). The browser journey is included in existing CI.
+See [evidence review](EVIDENCE_REVIEW.md) for inputs, expected results and
+remaining benchmark work. No new runtime acceptance, lab score or release
+is recorded here.
+
 **Owner handover direction — 10 October 2026:** target delivery is 12 October.
 Owner requested blind implementation and will perform testing. New owner-mode
 workspace preparation is IMPLEMENTED_UNVERIFIED; no scan/provider call was run
