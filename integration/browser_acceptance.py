@@ -26,16 +26,17 @@ def verify_evidence_review(page, origin, artifacts):
     page.goto(origin)
     page.get_by_role('link', name='Review evidence', exact=True).click()
     page.get_by_label('Application URL').fill('https://example.invalid/app?omit=sample#section')
-    page.get_by_role('button', name='Build report').click()
+    page.get_by_role('button', name='Run audit').click()
     coverage = page.locator('#evidence-coverage')
     expect(coverage.get_by_role('row')).to_have_count(10)
-    expect(coverage.get_by_text('Not assessed', exact=True)).to_have_count(10)
+    expect(coverage.get_by_text('Insufficient evidence', exact=True)).to_have_count(10)
     expect(page.locator('#evidence-report-summary')).to_contain_text('https://example.invalid/app')
     expect(page.locator('#evidence-report-summary')).not_to_contain_text('omit=sample')
 
+    page.get_by_text('Audit options', exact=True).click()
     upload = page.get_by_label('Evidence JSON')
     upload.set_input_files({'name': 'invalid.json', 'mimeType': 'application/json', 'buffer': b'{'})
-    page.get_by_role('button', name='Build report').click()
+    page.get_by_role('button', name='Run audit').click()
     expect(page.get_by_role('alert')).to_contain_text('valid JSON')
     expect(page.get_by_role('button', name='Download JSON report')).to_be_hidden()
 
@@ -44,10 +45,10 @@ def verify_evidence_review(page, origin, artifacts):
         page.get_by_role('button', name='Download evidence template').click()
     downloaded.value.save_as(template)
     upload.set_input_files(template)
-    page.get_by_role('button', name='Build report').click()
+    page.get_by_role('button', name='Run audit').click()
     expect(page.get_by_role('alert')).to_be_hidden()
     expect(coverage.get_by_text('Needs review', exact=True)).to_have_count(1)
-    expect(coverage.get_by_text('Not assessed', exact=True)).to_have_count(9)
+    expect(coverage.get_by_text('Insufficient evidence', exact=True)).to_have_count(9)
     page.get_by_text('MEDIUM · Verbose errors enabled in the sample deployment', exact=True).click()
     expect(page.get_by_text('deploy/settings.json', exact=True)).to_be_visible()
 
@@ -76,7 +77,7 @@ def verify_evidence_review(page, origin, artifacts):
         'mimeType': 'application/json',
         'buffer': json.dumps(native_report).encode(),
     })
-    page.get_by_role('button', name='Build report').click()
+    page.get_by_role('button', name='Run audit').click()
     expect(page.locator('#evidence-report-summary')).to_contain_text('2 imported findings · 1 unmapped')
     expect(coverage.get_by_text('Needs review', exact=True)).to_have_count(1)
     page.get_by_text('MEDIUM · Unmapped observation', exact=True).click()

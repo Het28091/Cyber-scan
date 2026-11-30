@@ -27,6 +27,8 @@ function downloadJson(filename, value) {
 }
 
 function renderReport(result) {
+    byId('audit-checks').textContent = result.checks.map(check =>
+        check.name + ' — ' + check.status + '. ' + check.reason).join(' ');
     byId('evidence-report-summary').textContent = [
         result.asset,
         `${result.findings.length} imported findings`,

@@ -125,7 +125,7 @@ export function buildEvidenceReport(url, rawText = null) {
         return {
             id,
             name,
-            status: findings_count ? 'Needs review' : 'Not assessed',
+            status: findings_count ? 'Needs review' : 'Insufficient evidence',
             findings_count,
             next_evidence,
         };
@@ -135,6 +135,11 @@ export function buildEvidenceReport(url, rawText = null) {
         framework: 'OWASP Top 10:2025',
         asset,
         evidence_format: format,
+        checks: [
+            {name: 'Live web checks', status: 'Skipped', reason: 'Offline evidence review makes no target requests.'},
+            {name: 'Evidence import', status: format === 'none' ? 'Skipped' : 'Pass',
+             reason: format === 'none' ? 'No evidence file supplied.' : 'Input passed format validation.'},
+        ],
         unmapped_findings_count: counts.get(null) ?? 0,
         coverage,
         findings,
