@@ -18,8 +18,8 @@ The checkpoint is also available from the repository's `main` branch. For a fres
 Linux checkout:
 
 ```bash
-git clone https://github.com/Het28091/Cyber-scan.git
-cd Cyber-scan
+git clone https://github.com/Het28091/SecAudit.git
+cd SecAudit
 ```
 
 Then use the setup/scan/dashboard commands below. If you already have a clean
