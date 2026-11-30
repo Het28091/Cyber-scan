@@ -108,6 +108,7 @@ def verify_evidence_review(page, origin, artifacts):
 
 
 def main():
+    subprocess.run(['node', 'tests/owasp-controls.mjs'], cwd=ROOT, check=True)
     artifacts = Path(os.environ.get('BROWSER_ARTIFACTS', 'artifacts/browser')).resolve()
     artifacts.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temp:

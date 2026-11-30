@@ -1,4 +1,4 @@
-import {buildEvidenceReport, maxEvidenceBytes} from './evidence-report.js';
+import {buildEvidenceReport, controlGuide, maxEvidenceBytes} from './evidence-report.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('evidence-form');
@@ -58,15 +58,16 @@ function renderReport(result) {
         check.name + ' — ' + check.status + '. ' + check.reason).join(' ');
     byId('evidence-report-summary').textContent = [
         result.asset,
-        `${result.findings.length} imported findings`,
+        result.findings.some(f => f.provenance.endsWith('observation')) ? `${result.findings.length} findings` : `${result.findings.length} imported findings`,
         `${result.unmapped_findings_count} unmapped`,
     ].join(' · ');
     byId('evidence-coverage').replaceChildren(...result.coverage.map(category => {
         const row = document.createElement('tr');
         const title = element('th', category.id + ' · ' + category.name);
         title.scope = 'row';
+        const checkCell = element('td', category.control_checks.map(check => check.name + ' — ' + check.status + '. ' + check.reason).join(' '));
         row.append(title, element('td', category.status), element('td', category.findings_count),
-            element('td', category.next_evidence));
+            checkCell);
         return row;
     }));
     const findings = byId('evidence-findings');
@@ -112,9 +113,10 @@ form.addEventListener('submit', async event => {
         if (file && file.size > maxEvidenceBytes) {
             throw new Error('Choose a JSON file no larger than 2 MiB.');
         }
-        report = buildEvidenceReport(url, file ? await file.text() : null);
+        const evidence = file ? await file.text() : null;
+        report = buildEvidenceReport(url, evidence);
         if (webEnabled.checked) {
-            report.checks[0] = await observeUrl(url);
+            report = buildEvidenceReport(url, evidence, await observeUrl(url));
         }
         renderReport(report);
         reportPanel.hidden = false;
@@ -130,6 +132,8 @@ form.addEventListener('submit', async event => {
 byId('download-template').addEventListener('click', () => {
     downloadJson('secaudit-evidence-template.json', {
         format: 'secaudit-evidence-v1',
+        observation_guide: controlGuide,
+        observations: [],
         findings: [{
             category: 'A02',
             severity: 'MEDIUM',

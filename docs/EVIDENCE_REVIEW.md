@@ -68,3 +68,19 @@ HTTPS ports. It discards the query and fragment, verifies TLS for HTTPS, and
 never follows redirects or reads response bodies. An HTTP status is an
 observation, not a category pass. To keep the audit offline, turn off the public
 URL check in Audit options or choose Review evidence on the dashboard.
+
+## OWASP control observations
+
+Every report evaluates the available observations for ten named controls (one per
+2025 category). Public URL mode can supply the HTTPS verification result and a
+nosniff header result on successful HTML responses. For other controls, expand
+Audit options and download the template. Its observation_guide lists each rule
+and its two supported values. Keep findings as an array and add records to
+observations, for example:
+
+    {"rule":"failure-rollback","value":"partial-write","location":"rollback-test.json","evidence":"The failed fixture transaction left one of two records committed."}
+
+Each rule compares the supplied value with its expected control outcome. Supply
+the artifact location and a redacted evidence summary. The report attributes
+imported assertions to the assessor and marks missing controls as skipped.
+Passing one control cannot establish that a whole OWASP category is secure.

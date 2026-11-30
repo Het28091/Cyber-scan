@@ -33,10 +33,13 @@ def observe(url):
             conn.request('HEAD', parsed.path or '/', headers={'User-Agent': 'SecAudit'})
             response = conn.getresponse()
             status = response.status
+            nosniff = response.getheader('X-Content-Type-Options', '').strip().lower() == 'nosniff'
+            content_type = response.getheader('Content-Type', '').split(';')[0].strip().lower()
         finally:
             conn.close()
     except ssl.SSLCertVerificationError:
-        return outcome('Error', 'TLS certificate verification failed.')
+        return {**outcome('Error', 'TLS certificate verification failed.'), 'observations': [
+            {'rule': 'https-verification', 'value': 'unverified', 'evidence': 'Certificate verification failed.'}]}
     except socket.gaierror:
         return outcome('Error', 'The hostname could not be resolved to IPv4.')
     except (OSError, http.client.HTTPException, UnicodeError):
@@ -46,4 +49,9 @@ def observe(url):
         message += ' TLS chain and hostname verification succeeded.'
     if 300 <= status < 400:
         message += ' No redirect destination was contacted.'
-    return outcome('Observed', message)
+    observations = [{'rule': 'https-verification', 'value': 'verified' if secure else 'unverified',
+                     'evidence': 'Certificate and hostname verified.' if secure else 'Plain HTTP was used.'}]
+    if 200 <= status < 300 and content_type in {'text/html', 'application/xhtml+xml'}:
+        observations.append({'rule': 'content-type-options', 'value': 'nosniff' if nosniff else 'missing-or-invalid',
+                             'evidence': 'Document response has nosniff.' if nosniff else 'Document response lacks a valid nosniff header.'})
+    return {**outcome('Observed', message), 'observations': observations}
