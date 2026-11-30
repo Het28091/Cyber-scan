@@ -6,6 +6,33 @@ const errorMessage = byId('evidence-error');
 const reportPanel = byId('evidence-report');
 const submit = byId('build-evidence-report');
 let report;
+const webEnabled = byId('web-enabled');
+if (location.pathname === '/audit') {
+    byId('web-option').hidden = false;
+    webEnabled.checked = true;
+    byId('evidence-title').textContent = 'Application audit';
+    byId('network-description').textContent = 'One anonymous HEAD request checks the hostname and path. Query, fragment and redirect destinations are excluded. Turn off the web check under Audit options for offline review.';
+}
+
+async function observeUrl(url) {
+    try {
+        const bootstrap = await fetch('/api/bootstrap');
+        if (!bootstrap.ok) throw new Error();
+        const {csrf} = await bootstrap.json();
+        const address = new URL(url);
+        address.search = '';
+        address.hash = '';
+        const response = await fetch('/api/url-observation', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
+            body: JSON.stringify({url: address.href}),
+        });
+        if (!response.ok) throw new Error();
+        return await response.json();
+    } catch {
+        return {name: 'Public URL observation', status: 'Error', reason: 'The local service could not complete the request. Local evidence review is available.'};
+    }
+}
 
 function element(tag, value) {
     const node = document.createElement(tag);
@@ -86,6 +113,9 @@ form.addEventListener('submit', async event => {
             throw new Error('Choose a JSON file no larger than 2 MiB.');
         }
         report = buildEvidenceReport(url, file ? await file.text() : null);
+        if (webEnabled.checked) {
+            report.checks[0] = await observeUrl(url);
+        }
         renderReport(report);
         reportPanel.hidden = false;
         byId('evidence-report-title').focus();

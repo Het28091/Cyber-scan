@@ -59,3 +59,12 @@ filters cannot identify every secret, particularly unlabeled values. Review
 the original file locally before import and the resulting report before sharing.
 Each finding identifies its import source. Confidence is the source's declared
 HIGH, MEDIUM or LOW value, or UNSPECIFIED when missing or unsupported.
+
+## URL-only observation
+
+Choose **Run audit** on the dashboard to send one anonymous HEAD request to the
+entered hostname and path. The collector uses public IPv4 and standard HTTP or
+HTTPS ports. It discards the query and fragment, verifies TLS for HTTPS, and
+never follows redirects or reads response bodies. An HTTP status is an
+observation, not a category pass. To keep the audit offline, turn off the public
+URL check in Audit options or choose Review evidence on the dashboard.

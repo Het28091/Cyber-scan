@@ -24,8 +24,8 @@
       <form id="evidence-form">
         <label for="evidence-asset">Application URL</label>
         <input id="evidence-asset" type="url" placeholder="https://app.example.com" maxlength="2048" required>
-        <p class="muted">SecAudit uses this URL as a label. It omits the query and fragment and makes no requests to the app.</p>
-        <details><summary>Audit options</summary><p class="muted">Network access off · AI off · Additional hosts off · Evidence upload optional</p><label for="evidence-input">Evidence JSON <span class="optional">optional</span></label>
+        <p class="muted" id="network-description">SecAudit uses this URL as a label. It omits the query and fragment and makes no requests to the app.</p>
+        <details><summary>Audit options</summary><label id="web-option" hidden><input type="checkbox" id="web-enabled"> Check the submitted public URL</label><p class="muted">AI off · Additional hosts off · Evidence upload optional</p><label for="evidence-input">Evidence JSON <span class="optional">optional</span></label>
         <input id="evidence-input" type="file" accept=".json,application/json">
         <p class="muted">Use a SecAudit findings export or the template. Up to 2 MiB and 500 findings. The file stays in this browser tab.</p>
         <button id="download-template" class="text-button evidence-template" type="button">Download evidence template</button></details>

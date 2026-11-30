@@ -1,0 +1,49 @@
+"""Collect one anonymous HTTP HEAD response without following redirects."""
+import http.client
+import ipaddress
+import socket
+import ssl
+from urllib.parse import urlsplit
+
+from .network import PinnedHTTP
+from .security import PolicyError, canonical
+
+
+def observe(url):
+    def outcome(status, reason):
+        return {'name': 'Public URL observation', 'status': status, 'reason': reason}
+
+    if not isinstance(url, str) or len(url) > 2048:
+        raise PolicyError('Enter an HTTP or HTTPS URL up to 2048 characters.')
+    _, _, host, port = canonical(url)
+    parsed = urlsplit(url)
+    secure = parsed.scheme == 'https'
+    if port != (443 if secure else 80):
+        return outcome('Skipped', 'This check supports the standard HTTP and HTTPS ports.')
+    if parsed.query or parsed.fragment:
+        raise PolicyError('The observation endpoint accepts only a hostname and path.')
+    try:
+        # Restrict this first collector to public IPv4. Pin the result used by TLS/TCP.
+        addresses = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
+        ips = [ipaddress.IPv4Address(answer[4][0]) for answer in addresses]
+        if not ips or any(not ip.is_global or ip.is_multicast for ip in ips):
+            return outcome('Skipped', 'The destination is outside the public IPv4 scope.')
+        conn = PinnedHTTP(host, port, str(ips[0]), 5, secure)
+        try:
+            conn.request('HEAD', parsed.path or '/', headers={'User-Agent': 'SecAudit'})
+            response = conn.getresponse()
+            status = response.status
+        finally:
+            conn.close()
+    except ssl.SSLCertVerificationError:
+        return outcome('Error', 'TLS certificate verification failed.')
+    except socket.gaierror:
+        return outcome('Error', 'The hostname could not be resolved to IPv4.')
+    except (OSError, http.client.HTTPException, UnicodeError):
+        return outcome('Error', 'The connection timed out or the HTTP exchange failed.')
+    message = f'Anonymous HEAD returned HTTP {status}.'
+    if secure:
+        message += ' TLS chain and hostname verification succeeded.'
+    if 300 <= status < 400:
+        message += ' No redirect destination was contacted.'
+    return outcome('Observed', message)

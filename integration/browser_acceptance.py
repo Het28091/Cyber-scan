@@ -98,6 +98,14 @@ def verify_evidence_review(page, origin, artifacts):
         method == 'GET' and url.startswith(origin + '/') for method, url in requests
     ), requests
 
+    # Exercise the default URL form using a destination rejected before TCP.
+    page.goto(origin)
+    page.get_by_role('link', name='Run audit', exact=True).click()
+    page.get_by_label('Application URL').fill('https://127.0.0.1/')
+    page.get_by_role('button', name='Run audit').click()
+    expect(page.locator('#audit-checks')).to_contain_text('outside the public IPv4 scope')
+    expect(page.locator('#evidence-coverage').get_by_role('row')).to_have_count(10)
+
 
 def main():
     artifacts = Path(os.environ.get('BROWSER_ARTIFACTS', 'artifacts/browser')).resolve()

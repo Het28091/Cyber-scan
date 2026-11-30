@@ -23,6 +23,7 @@ class BoundedHTTPServer(ThreadingHTTPServer):
         finally: self.slots.release()
 
 EVIDENCE_REVIEW_ASSETS = {
+    '/audit': ('evidence-review.html', 'text/html; charset=utf-8'),
     '/evidence-review': ('evidence-review.html', 'text/html; charset=utf-8'),
     '/static/evidence-review.js': ('evidence-review.js', 'text/javascript; charset=utf-8'),
     '/static/evidence-report.js': ('evidence-report.js', 'text/javascript; charset=utf-8'),
@@ -144,6 +145,12 @@ def serve(root,port=8765):
                 if len(raw)!=size: raise PolicyError('incomplete request body')
                 payload=json.loads(raw)
                 if not isinstance(payload,dict): raise PolicyError('JSON object required')
+                if self.path == '/api/url-observation':
+                    from .url_observation import observe
+                    if set(payload) != {'url'}:
+                        raise PolicyError('Supply one URL.')
+                    self.send(observe(payload['url']))
+                    return
                 if self.path=='/api/jobs': self.send(jobs.submit(payload),code=202);return
                 m=re.fullmatch(r'/api/runs/([a-f0-9]{32})/refresh-reports',self.path)
                 if m:
