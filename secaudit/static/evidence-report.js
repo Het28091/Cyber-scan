@@ -31,11 +31,27 @@ function isObject(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+// Withhold the entire field so quoted values and multiline headers cannot survive partially.
+const sensitiveText = [
+    /\b(?:password|passwd|pwd|secret|client[_-]?secret|api[_-]?key|(?:access[_-]?|refresh[_-]?)?token|authorization|cookie|set-cookie)["']?\s*[:=]/i,
+    /\b(?:Bearer|Basic)\s+[A-Za-z0-9+/_.=-]{6,}/i,
+    /-----BEGIN [ A-Z]*PRIVATE KEY-----/,
+    /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{16}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b/,
+    /https?:\/\/[^\s/]+@/i,
+];
+
+function safeText(value) {
+    if (sensitiveText.some(pattern => pattern.test(value))) {
+        return '[REDACTED]';
+    }
+    return value.replace(/(https?:\/\/[^\s?#]+)[?#][^\s]*/gi, '$1');
+}
+
 function textField(value, field, row) {
     if (typeof value !== 'string' || !value.trim() || value.length > maxFieldLength) {
         throw new Error(`Finding ${row}: ${field} must contain 1–${maxFieldLength} characters of text.`);
     }
-    return value.trim();
+    return safeText(value.trim());
 }
 
 export function assetLabel(value) {
@@ -52,7 +68,13 @@ export function assetLabel(value) {
     if (asset.username || asset.password) {
         throw new Error('Remove the username and password from the asset URL.');
     }
-    return asset.origin + asset.pathname;
+    let path;
+    try {
+        path = decodeURIComponent(asset.pathname);
+    } catch {
+        return asset.origin + '/[REDACTED]';
+    }
+    return asset.origin + (safeText(path) === '[REDACTED]' ? '/[REDACTED]' : asset.pathname);
 }
 
 function normalizeFinding(record, row, native) {
@@ -79,6 +101,9 @@ function normalizeFinding(record, row, native) {
     const finding = {
         category,
         severity,
+        confidence: typeof record.confidence === 'string' && ['HIGH', 'MEDIUM', 'LOW'].includes(record.confidence.toUpperCase())
+            ? record.confidence.toUpperCase() : 'UNSPECIFIED',
+        provenance: native ? 'Imported SecAudit finding' : 'Assessor-supplied finding',
         title: textField(record.title, 'title', row),
         location,
         evidence: evidence.map(item => textField(item, 'evidence', row)),

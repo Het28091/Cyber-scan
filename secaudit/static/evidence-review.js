@@ -52,6 +52,8 @@ function renderReport(result) {
         const summary = element('summary', `${finding.severity} · ${finding.title}`);
         const body = document.createElement('dl');
         const fields = [
+            ['Confidence supplied by source', finding.confidence],
+            ['Provenance', finding.provenance],
             ['Category', finding.category ?? 'Unmapped'],
             ['Location', finding.location],
             ['Evidence', finding.evidence.join('\n') || 'No evidence text supplied.'],

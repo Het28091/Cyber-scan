@@ -66,7 +66,8 @@ def verify_evidence_review(page, origin, artifacts):
         'title': 'Native configuration observation',
         'asset': 'settings.json',
         'line': 7,
-        'evidence': ['Fixture configuration summary'],
+        'evidence': ['Fixture configuration summary', 'password = synthetic-private-marker'],
+        'confidence': 'LOW',
         'remediation': 'Review the deployment settings.',
     }
     native_report = {
@@ -82,6 +83,16 @@ def verify_evidence_review(page, origin, artifacts):
     expect(coverage.get_by_text('Needs review', exact=True)).to_have_count(1)
     page.get_by_text('MEDIUM · Unmapped observation', exact=True).click()
     expect(page.get_by_text('UNMAPPED-FIXTURE', exact=True)).to_be_visible()
+
+    expect(page.get_by_text('[REDACTED]', exact=False).last).to_be_visible()
+    with page.expect_download() as downloaded:
+        page.get_by_role('button', name='Download JSON report').click()
+    downloaded.value.save_as(exported)
+    serialized = exported.read_text()
+    assert 'synthetic-private-marker' not in serialized
+    imported = json.loads(serialized)['findings'][0]
+    assert imported['confidence'] == 'LOW'
+    assert imported['evidence'] == ['Fixture configuration summary', '[REDACTED]']
 
     assert requests and all(
         method == 'GET' and url.startswith(origin + '/') for method, url in requests

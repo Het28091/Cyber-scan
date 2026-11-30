@@ -49,3 +49,13 @@ expected results for real source, configuration, and existing findings. Start
 with Juice Shop, add OWASP Benchmark positive and clean cases, then add WebGoat
 evidence. Record detection precision, recall, and unsupported cases separately
 from the reporting workflow result.
+
+## Imported evidence privacy and confidence
+
+The review page withholds fields containing recognizable credential assignments,
+authorization or cookie headers, private key markers and common token formats.
+It removes query strings and fragments from HTTP links in imported text. These
+filters cannot identify every secret, particularly unlabeled values. Review
+the original file locally before import and the resulting report before sharing.
+Each finding identifies its import source. Confidence is the source's declared
+HIGH, MEDIUM or LOW value, or UNSPECIFIED when missing or unsupported.
