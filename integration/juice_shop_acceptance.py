@@ -1,12 +1,13 @@
 """Compare the dashboard export to an independent HEAD on a version-pinned local fixture."""
 import http.client
 import json
+from pathlib import Path
 import subprocess
 import time
 
 from playwright.sync_api import expect
 
-IMAGE = 'bkimminich/juice-shop:v20.2.0'
+IMAGE = 'bkimminich/juice-shop@sha256:8739101ade29358abb5469ee66ae78e582c97ed0a5543a4ad102e5fa5193526b'
 URL = 'http://127.0.0.1:3000/'
 
 
@@ -51,6 +52,30 @@ def verify(page, origin, artifacts):
         assert len(report['coverage']) == 10
         assert sorted(f['category'] for f in report['findings']) == sorted(k for k, v in expected.items() if v == 'Finding')
         assert all(f['location'] == URL and f['confidence'] == 'HIGH' and f['remediation'] for f in report['findings'])
+        fixture = Path(__file__).resolve().parents[1] / 'demo/reports/juice-shop-v20.2.0-source-review.json'
+        page.get_by_text('Audit options', exact=True).click()
+        page.get_by_label('Evidence JSON').set_input_files(fixture)
+        page.get_by_role('button', name='Run audit').click()
+        expect(page.locator('#audit-checks')).to_contain_text('Input passed format validation.')
+        with page.expect_download() as downloaded:
+            page.get_by_role('button', name='Download JSON report').click()
+        combined_path = artifacts / 'juice-shop-combined-report.json'
+        downloaded.value.save_as(combined_path)
+        combined = json.loads(combined_path.read_text())
+        source = json.loads(fixture.read_text())['findings']
+        imported = [f for f in combined['findings'] if f['provenance'] == 'Assessor-supplied finding']
+        assert len(imported) == len(source) == 7
+        for finding, original in zip(imported, source):
+            for field in ('category', 'location', 'severity', 'confidence', 'title', 'remediation'):
+                assert finding[field] == original[field], field
+        direct = [f for f in combined['findings'] if f['provenance'] == 'Direct URL observation']
+        assert direct == report['findings']
+        assert len(combined['findings']) == len(source) + len(direct)
+        assert combined['asset'] == URL and len(combined['coverage']) == 10
+        for row in combined['coverage']:
+            assert row['findings_count'] == sum(f['category'] == row['id'] for f in combined['findings'])
+        print('JUICE_SHOP_COMBINED ' + json.dumps({'imported': len(imported), 'direct': len(direct),
+              'total': len(combined['findings'])}), flush=True)
         summary = dict(image=digest, status=200, nosniff=nosniff, categories=expected, findings=len(report['findings']))
         (artifacts / 'juice-shop-baseline.json').write_text(json.dumps(summary, indent=2))
         print('JUICE_SHOP_BASELINE ' + json.dumps(summary), flush=True)

@@ -208,6 +208,7 @@ export function buildEvidenceReport(url, rawText = null, web = null) {
         evidence_format: format,
         checks: [
             web ?? {name: 'Live web checks', status: 'Skipped', reason: 'Offline evidence review makes no target requests.'},
+            ...(web?.header_checks ?? []),
             {name: 'Evidence import', status: format === 'none' ? 'Skipped' : 'Pass',
              reason: format === 'none' ? 'No evidence file supplied.' : 'Input passed format validation.'},
         ],

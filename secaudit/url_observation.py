@@ -10,6 +10,35 @@ from .network import PinnedHTTP
 from .security import PolicyError, canonical
 
 
+def response_checks(headers, secure):
+    """Describe response policy without retaining any header or cookie values."""
+    checks = []
+    cookies = [value for key, value in headers if key.lower() == 'set-cookie']
+    for flag in ('Secure', 'HttpOnly', 'SameSite'):
+        missing = 0
+        for cookie in cookies:
+            attributes = [part.strip().lower() for part in cookie.split(';')[1:]]
+            if flag == 'SameSite':
+                present = any(attr in {'samesite=lax', 'samesite=strict', 'samesite=none'} for attr in attributes)
+            else:
+                present = flag.lower() in attributes
+            missing += int(not present)
+        checks.append({
+            'name': 'Set-Cookie ' + flag,
+            'status': ('Review' if missing else 'Pass') if cookies else 'Skipped',
+            'reason': (f'{missing} of {len(cookies)} cookie declarations lack a valid {flag} attribute.'
+                       if cookies else 'This response issued no cookies.'),
+        })
+    has_hsts = any(key.lower() == 'strict-transport-security' and value.strip() for key, value in headers)
+    checks.append({
+        'name': 'HSTS header presence',
+        'status': ('Pass' if has_hsts else 'Review') if secure else 'Skipped',
+        'reason': ('A nonempty header was observed.' if has_hsts else 'No nonempty header was observed.')
+                  if secure else 'HSTS applies to HTTPS responses.',
+    })
+    return checks
+
+
 def observe(url):
     def outcome(status, reason):
         return {'name': 'Public URL observation', 'status': status, 'reason': reason}
@@ -34,6 +63,7 @@ def observe(url):
         try:
             conn.request('HEAD', parsed.path or '/', headers={'User-Agent': 'SecAudit'})
             response = conn.getresponse()
+            header_checks = response_checks(response.getheaders(), secure)
             status = response.status
             nosniff = response.getheader('X-Content-Type-Options', '').strip().lower() == 'nosniff'
             content_type = response.getheader('Content-Type', '').split(';')[0].strip().lower()
@@ -56,4 +86,4 @@ def observe(url):
     if 200 <= status < 300 and content_type in {'text/html', 'application/xhtml+xml'}:
         observations.append({'rule': 'content-type-options', 'value': 'nosniff' if nosniff else 'missing-or-invalid',
                              'evidence': 'Document response has nosniff.' if nosniff else 'Document response lacks a valid nosniff header.'})
-    return {**outcome('Observed', message), 'observations': observations}
+    return {**outcome('Observed', message), 'observations': observations, 'header_checks': header_checks}

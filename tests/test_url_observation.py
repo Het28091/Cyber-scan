@@ -1,12 +1,24 @@
+import json
 import socket
 import ssl
 import unittest
 from unittest.mock import patch
 
-from secaudit.url_observation import observe
+from secaudit.url_observation import observe, response_checks
 
 
 class UrlObservationTests(unittest.TestCase):
+    def test_header_checks_omit_values_and_count_each_cookie(self):
+        results = response_checks([
+            ('Set-Cookie', 'sid=private-fixture; Secure; HttpOnly; SameSite=Lax'),
+            ('set-cookie', 'state=another-fixture; SameSite=invalid'),
+            ('Strict-Transport-Security', 'max-age=100'),
+        ], True)
+        self.assertEqual([check['status'] for check in results], ['Review', 'Review', 'Review', 'Pass'])
+        self.assertTrue(all('1 of 2' in check['reason'] for check in results[:3]))
+        self.assertNotIn('fixture', json.dumps(results))
+        self.assertTrue(all(check['status'] == 'Skipped' for check in response_checks([], False)))
+
     def answers(self, *ips):
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', (ip, 443)) for ip in ips]
 
