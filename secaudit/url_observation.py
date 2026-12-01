@@ -1,6 +1,7 @@
 """Collect one anonymous HTTP HEAD response without following redirects."""
 import http.client
 import ipaddress
+import os
 import socket
 import ssl
 from urllib.parse import urlsplit
@@ -18,7 +19,8 @@ def observe(url):
     _, _, host, port = canonical(url)
     parsed = urlsplit(url)
     secure = parsed.scheme == 'https'
-    if port != (443 if secure else 80):
+    local_lab = os.environ.get('SECAUDIT_JUICE_SHOP_LAB') == '1' and url == 'http://127.0.0.1:3000/'
+    if not local_lab and port != (443 if secure else 80):
         return outcome('Skipped', 'This check supports the standard HTTP and HTTPS ports.')
     if parsed.query or parsed.fragment:
         raise PolicyError('The observation endpoint accepts only a hostname and path.')
@@ -26,7 +28,7 @@ def observe(url):
         # Restrict this first collector to public IPv4. Pin the result used by TLS/TCP.
         addresses = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
         ips = [ipaddress.IPv4Address(answer[4][0]) for answer in addresses]
-        if not ips or any(not ip.is_global or ip.is_multicast for ip in ips):
+        if not ips or (not local_lab and any(not ip.is_global or ip.is_multicast for ip in ips)):
             return outcome('Skipped', 'The destination is outside the public IPv4 scope.')
         conn = PinnedHTTP(host, port, str(ips[0]), 5, secure)
         try:

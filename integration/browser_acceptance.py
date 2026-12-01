@@ -115,10 +115,11 @@ def main():
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]
+        juice_lab = os.environ.get('GITHUB_ACTIONS') == 'true' or os.environ.get('SECAUDIT_TEST_JUICE_SHOP') == '1'
         process = subprocess.Popen(
             [sys.executable, '-m', 'secaudit', 'dashboard', '--port', str(port), '--output', temp],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-            env=dict(os.environ,SECAUDIT_EXPERIMENTAL_AI='1'))
+            env=dict(os.environ,SECAUDIT_EXPERIMENTAL_AI='1', SECAUDIT_JUICE_SHOP_LAB='1' if juice_lab else '0'))
         lines = queue.Queue()
         def read_startup():
             for _ in range(3):
@@ -156,6 +157,9 @@ def main():
                 evidence_page = context.new_page()
                 evidence_page.on('pageerror', lambda error: errors.append(str(error)))
                 verify_evidence_review(evidence_page, f'http://127.0.0.1:{port}', artifacts)
+                if juice_lab:
+                    from integration.juice_shop_acceptance import verify
+                    verify(evidence_page, f'http://127.0.0.1:{port}', artifacts)
                 evidence_page.close()
 
                 page.on('pageerror', lambda error: errors.append(str(error)))
