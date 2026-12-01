@@ -20,17 +20,105 @@ from secaudit import __version__
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def verify_evidence_review(page, origin, artifacts):
+    requests = []
+    page.on('request', lambda request: requests.append((request.method, request.url)))
+    page.goto(origin + '/workspace')
+    page.get_by_role('link', name='Review evidence', exact=True).click()
+    page.get_by_label('Application URL').fill('https://example.invalid/app?omit=sample#section')
+    page.get_by_role('button', name='Run audit').click()
+    coverage = page.locator('#evidence-coverage')
+    expect(coverage.get_by_role('row')).to_have_count(10)
+    expect(coverage.get_by_text('Insufficient evidence', exact=True)).to_have_count(10)
+    expect(page.locator('#evidence-report-summary')).to_contain_text('https://example.invalid/app')
+    expect(page.locator('#evidence-report-summary')).not_to_contain_text('omit=sample')
+
+    page.get_by_text('Audit options', exact=True).click()
+    upload = page.get_by_label('Evidence JSON')
+    upload.set_input_files({'name': 'invalid.json', 'mimeType': 'application/json', 'buffer': b'{'})
+    page.get_by_role('button', name='Run audit').click()
+    expect(page.get_by_role('alert')).to_contain_text('valid JSON')
+    expect(page.get_by_role('button', name='Download JSON report')).to_be_hidden()
+
+    template = artifacts / 'evidence-template.json'
+    with page.expect_download() as downloaded:
+        page.get_by_role('button', name='Download evidence template').click()
+    downloaded.value.save_as(template)
+    upload.set_input_files(template)
+    page.get_by_role('button', name='Run audit').click()
+    expect(page.get_by_role('alert')).to_be_hidden()
+    expect(coverage.get_by_text('Needs review', exact=True)).to_have_count(1)
+    expect(coverage.get_by_text('Insufficient evidence', exact=True)).to_have_count(9)
+    page.get_by_text('MEDIUM · Verbose errors enabled in the sample deployment', exact=True).click()
+    expect(page.get_by_text('deploy/settings.json', exact=True)).to_be_visible()
+
+    exported = artifacts / 'evidence-report.json'
+    with page.expect_download() as downloaded:
+        page.get_by_role('button', name='Download JSON report').click()
+    downloaded.value.save_as(exported)
+    result = json.loads(exported.read_text())
+    assert result['asset'] == 'https://example.invalid/app'
+    assert result['findings'][0]['category'] == 'A02'
+
+    finding = {
+        'rule': 'CONFIG-DEBUG',
+        'severity': 'MEDIUM',
+        'title': 'Native configuration observation',
+        'asset': 'settings.json',
+        'line': 7,
+        'evidence': ['Fixture configuration summary', 'password = synthetic-private-marker'],
+        'confidence': 'LOW',
+        'remediation': 'Review the deployment settings.',
+    }
+    native_report = {
+        'findings': [finding, dict(finding, rule='UNMAPPED-FIXTURE', title='Unmapped observation')],
+    }
+    upload.set_input_files({
+        'name': 'run.json',
+        'mimeType': 'application/json',
+        'buffer': json.dumps(native_report).encode(),
+    })
+    page.get_by_role('button', name='Run audit').click()
+    expect(page.locator('#evidence-report-summary')).to_contain_text('2 imported findings · 1 unmapped')
+    expect(coverage.get_by_text('Needs review', exact=True)).to_have_count(1)
+    page.get_by_text('MEDIUM · Unmapped observation', exact=True).click()
+    expect(page.get_by_text('UNMAPPED-FIXTURE', exact=True)).to_be_visible()
+
+    expect(page.get_by_text('[REDACTED]', exact=False).last).to_be_visible()
+    with page.expect_download() as downloaded:
+        page.get_by_role('button', name='Download JSON report').click()
+    downloaded.value.save_as(exported)
+    serialized = exported.read_text()
+    assert 'synthetic-private-marker' not in serialized
+    imported = json.loads(serialized)['findings'][0]
+    assert imported['confidence'] == 'LOW'
+    assert imported['evidence'] == ['Fixture configuration summary', '[REDACTED]']
+
+    assert requests and all(
+        method == 'GET' and url.startswith(origin + '/') for method, url in requests
+    ), requests
+
+    # Exercise the default URL form using a destination rejected before TCP.
+    page.goto(origin)
+    page.get_by_label('Application URL').fill('https://127.0.0.1/')
+    page.get_by_role('button', name='Run audit').click()
+    expect(page.locator('#audit-checks')).to_contain_text('outside the public IPv4 scope')
+    expect(page.locator('#evidence-coverage').get_by_role('row')).to_have_count(10)
+
+
 def main():
+    subprocess.run(['node', 'tests/owasp-controls.mjs'], cwd=ROOT, check=True)
     artifacts = Path(os.environ.get('BROWSER_ARTIFACTS', 'artifacts/browser')).resolve()
     artifacts.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temp:
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]
+        juice_lab = os.environ.get('GITHUB_ACTIONS') == 'true' or os.environ.get('SECAUDIT_TEST_JUICE_SHOP') == '1'
         process = subprocess.Popen(
             [sys.executable, '-m', 'secaudit', 'dashboard', '--port', str(port), '--output', temp],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-            env=dict(os.environ,SECAUDIT_EXPERIMENTAL_AI='1'))
+            env=dict(os.environ,SECAUDIT_EXPERIMENTAL_AI='1', SECAUDIT_JUICE_SHOP_LAB='1' if juice_lab else '0'))
         lines = queue.Queue()
         def read_startup():
             for _ in range(3):
@@ -65,8 +153,16 @@ def main():
                     (artifacts / 'accessibility.json').write_text(json.dumps(accessibility, indent=2))
                     # Gather every view before failing so the evidence is actionable.
 
+                evidence_page = context.new_page()
+                evidence_page.on('pageerror', lambda error: errors.append(str(error)))
+                verify_evidence_review(evidence_page, f'http://127.0.0.1:{port}', artifacts)
+                if juice_lab:
+                    from integration.juice_shop_acceptance import verify
+                    verify(evidence_page, f'http://127.0.0.1:{port}', artifacts)
+                evidence_page.close()
+
                 page.on('pageerror', lambda error: errors.append(str(error)))
-                page.goto(f'http://127.0.0.1:{port}')
+                page.goto(f'http://127.0.0.1:{port}/workspace')
                 expect(page.locator('#version')).to_have_text('v'+__version__)
                 expect(page.locator('#recent-runs')).to_contain_text('No runs yet')
                 page.locator('#new-scan').focus()
@@ -260,7 +356,7 @@ def main():
                 assert startup[2].startswith('Session password: '), 'Dashboard restart failed'
                 context=browser.new_context(http_credentials={'username':'operator','password':startup[2].split(': ',1)[1]})
                 page=context.new_page();page.on('pageerror',lambda error:errors.append(str(error)))
-                page.goto(f'http://127.0.0.1:{port}')
+                page.goto(f'http://127.0.0.1:{port}/workspace')
                 expect(page.locator('#all-runs .run-name')).to_have_count(expected_runs)
                 page.locator('#new-scan').click()
                 expect(page.get_by_role('combobox',name='Saved profile',exact=True)).to_contain_text('Owned offline fixture')
@@ -283,7 +379,7 @@ def main():
                 assert not failures, json.dumps(failures)
                 assert not errors, errors
                 browser.close()
-            result = {'status': 'passed', 'engine': 'Chromium', 'checks': ['keyboard dialog','profile save/load and fresh consent','configuration preview', 'malformed ZIP recovery', 'real offline ZIP scan', 'finding search/detail','saved operator review with owner and due date','report refresh includes saved review', 'all navigation views', 'JSON download', 'mobile overflow', 'no uncaught JavaScript errors', 'failed worker diagnostic', 'running crawler cancellation','AI disclosure consent','invalid scanner configuration','AI protocol fixture through reports','missing model failure','dashboard restart persistence','incomparable-context comparison'], 'limitations': ['Not a full accessibility audit','AI protocol fixture is not real-model acceptance']}
+            result = {'status': 'passed', 'engine': 'Chromium', 'checks': ['local evidence review and JSON export', 'keyboard dialog','profile save/load and fresh consent','configuration preview', 'malformed ZIP recovery', 'real offline ZIP scan', 'finding search/detail','saved operator review with owner and due date','report refresh includes saved review', 'all navigation views', 'JSON download', 'mobile overflow', 'no uncaught JavaScript errors', 'failed worker diagnostic', 'running crawler cancellation','AI disclosure consent','invalid scanner configuration','AI protocol fixture through reports','missing model failure','dashboard restart persistence','incomparable-context comparison'], 'limitations': ['Not a full accessibility audit','AI protocol fixture is not real-model acceptance']}
             (artifacts / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
             print(json.dumps(result))
         finally:

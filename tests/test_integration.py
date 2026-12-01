@@ -101,7 +101,7 @@ class IntegrationTests(unittest.TestCase):
                     except ConnectionRefusedError: time.sleep(.02)
                 else: self.fail('dashboard did not start')
                 auth='Basic '+base64.b64encode(('operator:'+password).encode()).decode()
-                conn=http.client.HTTPConnection('127.0.0.1',port);conn.request('GET','/',headers={'Authorization':auth});resp=conn.getresponse();self.assertEqual(resp.status,200);self.assertIn(b'Assessment overview',resp.read());conn.close()
+                conn=http.client.HTTPConnection('127.0.0.1',port);conn.request('GET','/',headers={'Authorization':auth});resp=conn.getresponse();self.assertEqual(resp.status,200);self.assertIn(b'Run audit',resp.read());conn.close()
                 conn=http.client.HTTPConnection('127.0.0.1',port);conn.request('GET','/',headers={'Authorization':auth,'Host':'attacker.example'});resp=conn.getresponse();self.assertEqual(resp.status,403);resp.read();conn.close()
             finally:
                 process.terminate();process.communicate(timeout=5)

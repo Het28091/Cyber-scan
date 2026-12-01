@@ -151,7 +151,7 @@ The GitHub CLI must be installed/authenticated. From the repository root:
 PYTHONPATH=. python scripts/publish-release.py \
   --commit FULL_SOURCE_COMMIT \
   --manifest artifacts/acceptance-final/manifest.json \
-  --repository Het28091/Cyber-scan --ci-run SUCCESSFUL_CI_RUN_ID \
+  --repository Het28091/SecAudit --ci-run SUCCESSFUL_CI_RUN_ID \
   --notes /path/to/reviewed-release-notes.md
 ```
 

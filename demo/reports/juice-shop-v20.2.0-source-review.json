@@ -1,0 +1,69 @@
+{
+  "format": "secaudit-evidence-v1",
+  "source": "OWASP Juice Shop v20.2.0; manual static review",
+  "findings": [
+    {
+      "category": "A01",
+      "severity": "HIGH",
+      "title": "Review changes lack an ownership condition",
+      "location": "routes/updateProductReviews.ts:16–25",
+      "evidence": "The update selects a review without restricting the write to its owner. The author comparison occurs after modification.",
+      "remediation": "Enforce owner or moderator authorization in the write predicate.",
+      "confidence": "HIGH"
+    },
+    {
+      "category": "A03",
+      "severity": "LOW",
+      "title": "Container build inputs can change between builds",
+      "location": "Dockerfile:1–22",
+      "evidence": "Both base images use mutable tags and global build tools have version ranges. This is a reproducibility risk, not evidence of a compromised release.",
+      "remediation": "Pin build and runtime images by digest, use locked tooling, and verify the resulting inventory.",
+      "confidence": "HIGH"
+    },
+    {
+      "category": "A04",
+      "severity": "HIGH",
+      "title": "Password storage uses a fast unsalted MD5 digest",
+      "location": "models/user.ts:73 and lib/insecurity.ts:41",
+      "evidence": "The password setter calls a deterministic MD5 helper with no per-user salt or work factor.",
+      "remediation": "Migrate to a salted password hashing function such as Argon2id and rehash on login.",
+      "confidence": "HIGH"
+    },
+    {
+      "category": "A05",
+      "severity": "HIGH",
+      "title": "Search constructs SQL with interpolated request data",
+      "location": "routes/search.ts:18–24",
+      "evidence": "The reviewed search query builds SQL text using the request-derived search term instead of binding a parameter.",
+      "remediation": "Use parameterized queries throughout the affected data flow.",
+      "confidence": "HIGH"
+    },
+    {
+      "category": "A06",
+      "severity": "MEDIUM",
+      "title": "Order settlement lacks a nonnegative-total invariant",
+      "location": "routes/order.ts:144–152",
+      "evidence": "The order code recognizes negative totals and proceeds to wallet settlement without rejecting them at that boundary.",
+      "remediation": "Enforce valid quantities and nonnegative totals before recording or settling an order.",
+      "confidence": "MEDIUM"
+    },
+    {
+      "category": "A07",
+      "severity": "HIGH",
+      "title": "Account recovery relies on a security-question answer",
+      "location": "routes/resetPassword.ts:19–49",
+      "evidence": "The recovery handler changes the stored password after checking a knowledge-based answer.",
+      "remediation": "Require a short-lived single-use recovery token delivered through a verified channel.",
+      "confidence": "HIGH"
+    },
+    {
+      "category": "A10",
+      "severity": "MEDIUM",
+      "title": "A database failure can be serialized into a client response",
+      "location": "routes/updateProductReviews.ts:26–28",
+      "evidence": "The error branch passes the underlying error object to the JSON response. The contents in a particular runtime were not observed.",
+      "remediation": "Return a generic error and correlation ID. Keep diagnostic details in restricted logs.",
+      "confidence": "MEDIUM"
+    }
+  ]
+}

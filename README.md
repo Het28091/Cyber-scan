@@ -1,4 +1,4 @@
-# Secaudit — Linux assessment orchestration and evidence
+# SecAudit — Linux assessment orchestration and evidence
 
 **1.1.0 · Linux only · Non-AI by default.**
 
@@ -12,9 +12,9 @@ and publication are pending. See [round-one handover](docs/ROUND_ONE_HANDOVER.md
 and [manual test guide](docs/TEST_CHECKPOINT.md). Clone current `main` for this work;
 the published v1.1.0 download does not contain the expanded implementation.
 
-[Download v1.1.0](https://github.com/Het28091/Cyber-scan/releases/tag/v1.1.0) · [1.1 release notes](docs/RELEASE_1.1.0.md)
+[Download v1.1.0](https://github.com/Het28091/SecAudit/releases/tag/v1.1.0) · [1.1 release notes](docs/RELEASE_1.1.0.md)
 
-Secaudit coordinates scoped security checks and produces reviewable evidence.
+SecAudit coordinates scoped security checks and produces reviewable evidence.
 Use local source or an explicitly authorized URL, then review findings in a local dashboard.
 Built-in checks are a heuristic baseline; isolated external scanners extend detection.
 Reports expose coverage, inventory gaps, provenance and untested controls.
@@ -42,7 +42,10 @@ Use Python 3.11–3.14. Initial setup needs internet for missing packages. There
 no model download or AI service to configure.
 
 Open **http://127.0.0.1:8765**, use username `operator` and the session password
-printed in the terminal. **New assessment** accepts a Linux source path or ZIP and
+printed in the terminal. The opening screen accepts one URL. Use **Assessment workspace** for existing runs and advanced assessments. Choose **Review evidence** there to build a local OWASP Top 10:2025
+report from a URL and optional evidence JSON. [Evidence format and lab walkthrough](docs/EVIDENCE_REVIEW.md).
+
+**New assessment** accepts a Linux source path or ZIP and
 an optional authorized URL/scope file. The default dashboard mode is **Internet
 access · No AI**. Search findings, inspect evidence, cancel jobs and download reports.
 All UI assets are local. Ctrl+C stops the dashboard.
@@ -247,8 +250,8 @@ run for every request. New finding IDs distinguish different same-line observati
 
 CI includes SHA-pinned actions, correctness/security checks, dependency auditing and
 coverage reporting. See [review decisions and limitations](docs/REVIEW_RESPONSE.md).
-Live integration acceptance is tracked in [issue 1](https://github.com/Het28091/Cyber-scan/issues/1);
-authentication and browser acceptance in [issue 2](https://github.com/Het28091/Cyber-scan/issues/2).
+Live integration acceptance is tracked in [issue 1](https://github.com/Het28091/SecAudit/issues/1);
+authentication and browser acceptance in [issue 2](https://github.com/Het28091/SecAudit/issues/2).
 
 ## Verification milestone
 
