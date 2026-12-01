@@ -1,10 +1,10 @@
-"""Collect one anonymous HTTP HEAD response without following redirects."""
+"""Collect bounded anonymous HEAD responses within the submitted host scope."""
 import http.client
 import ipaddress
 import os
 import socket
 import ssl
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit, urldefrag
 
 from .network import PinnedHTTP
 from .security import PolicyError, canonical
@@ -39,7 +39,7 @@ def response_checks(headers, secure):
     return checks
 
 
-def observe(url):
+def _observe_once(url):
     def outcome(status, reason):
         return {'name': 'Public URL observation', 'status': status, 'reason': reason}
 
@@ -65,6 +65,7 @@ def observe(url):
             response = conn.getresponse()
             header_checks = response_checks(response.getheaders(), secure)
             status = response.status
+            redirect = response.getheader('Location') if status in (301, 302, 303, 307, 308) else None
             nosniff = response.getheader('X-Content-Type-Options', '').strip().lower() == 'nosniff'
             content_type = response.getheader('Content-Type', '').split(';')[0].strip().lower()
         finally:
@@ -79,11 +80,49 @@ def observe(url):
     message = f'Anonymous HEAD returned HTTP {status}.'
     if secure:
         message += ' TLS chain and hostname verification succeeded.'
-    if 300 <= status < 400:
-        message += ' No redirect destination was contacted.'
     observations = [{'rule': 'https-verification', 'value': 'verified' if secure else 'unverified',
                      'evidence': 'Certificate and hostname verified.' if secure else 'Plain HTTP was used.'}]
     if 200 <= status < 300 and content_type in {'text/html', 'application/xhtml+xml'}:
         observations.append({'rule': 'content-type-options', 'value': 'nosniff' if nosniff else 'missing-or-invalid',
                              'evidence': 'Document response has nosniff.' if nosniff else 'Document response lacks a valid nosniff header.'})
-    return {**outcome('Observed', message), 'observations': observations, 'header_checks': header_checks}
+    return {**outcome('Observed', message), 'observations': observations, 'header_checks': header_checks, '_redirect': redirect}
+
+def observe(url):
+    current = url
+    seen = set()
+    history = []
+    for hop in range(4):
+        result = _observe_once(current)
+        location = result.pop('_redirect', None)
+        seen.add(current)
+        if not isinstance(location, str) or not location:
+            break
+        try:
+            target, _ = urldefrag(urljoin(current, location))
+            _, _, next_host, next_port = canonical(target)
+            _, _, host, port = canonical(current)
+            parsed = urlsplit(target)
+            upgrade = (urlsplit(current).scheme, port, parsed.scheme, next_port) == ('http', 80, 'https', 443)
+            same_origin = parsed.scheme == urlsplit(current).scheme and next_port == port
+            if host != next_host or not (same_origin or upgrade):
+                stop = 'Redirect left the approved origin.'
+            elif parsed.query or current == 'http://127.0.0.1:3000/':
+                stop = 'Redirect is outside the approved path or query policy.'
+            elif target in seen:
+                stop = 'Redirect loop detected.'
+            elif hop == 3:
+                stop = 'Redirect budget exhausted.'
+            else:
+                history.append({'name': f'Redirect {hop + 1}', 'status': 'Observed', 'reason': result['reason']})
+                for check in result.get('header_checks', []):
+                    history.append({**check, 'name': f'Redirect {hop + 1}: ' + check['name']})
+                current = target
+                continue
+        except (ValueError, UnicodeError):
+            stop = 'Redirect URL failed validation.'
+        result['reason'] += ' ' + stop
+        break
+    result['header_checks'] = history + result.get('header_checks', [])
+    if history:
+        result['observed_url'] = current
+    return result

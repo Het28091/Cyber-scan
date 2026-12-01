@@ -175,7 +175,8 @@ export function buildEvidenceReport(url, rawText = null, web = null) {
     const asset = assetLabel(url);
     const {format, findings, observations} = readFindings(rawText);
     const results = evaluateControls(observations, 'Assessor-supplied observation');
-    const webResults = (web?.observations ?? []).map(record => ({...record, location: asset}));
+    const observedAsset = web?.observed_url ? assetLabel(web.observed_url) : asset;
+    const webResults = (web?.observations ?? []).map(record => ({...record, location: observedAsset}));
     results.push(...evaluateControls(webResults, 'Direct URL observation'));
     for (const result of results.filter(row => row.status === 'Finding')) {
         findings.push({category: result.category, rule: result.rule, title: result.name,
@@ -207,7 +208,7 @@ export function buildEvidenceReport(url, rawText = null, web = null) {
         asset,
         evidence_format: format,
         checks: [
-            web ?? {name: 'Live web checks', status: 'Skipped', reason: 'Offline evidence review makes no target requests.'},
+            web ? {name: web.name, status: web.status, reason: web.reason, location: observedAsset} : {name: 'Live web checks', status: 'Skipped', reason: 'Offline evidence review makes no target requests.'},
             ...(web?.header_checks ?? []),
             {name: 'Evidence import', status: format === 'none' ? 'Skipped' : 'Pass',
              reason: format === 'none' ? 'No evidence file supplied.' : 'Input passed format validation.'},

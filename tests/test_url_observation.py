@@ -19,6 +19,37 @@ class UrlObservationTests(unittest.TestCase):
         self.assertNotIn('fixture', json.dumps(results))
         self.assertTrue(all(check['status'] == 'Skipped' for check in response_checks([], False)))
 
+    @patch('secaudit.url_observation._observe_once')
+    def test_redirect_boundaries(self, request):
+        for location in ('https://other.example/', 'https://sub.app.example/', 'http://app.example/',
+                         'https://app.example:8000/', '/path?token=fixture', '/start'):
+            with self.subTest(location=location):
+                request.reset_mock()
+                request.return_value = dict(status='Observed', reason='HTTP 302.', _redirect=location)
+                result = observe('https://app.example/start')
+                request.assert_called_once_with('https://app.example/start')
+                self.assertNotIn('fixture', json.dumps(result))
+                self.assertNotIn('_redirect', result)
+
+    @patch('secaudit.url_observation._observe_once')
+    def test_upgrade_and_relative_redirect(self, request):
+        request.side_effect = [
+            dict(status='Observed', reason='HTTP 301.', _redirect='https://app.example/'),
+            dict(status='Observed', reason='HTTP 302.', _redirect='/home'),
+            dict(status='Observed', reason='HTTP 200.'),
+        ]
+        result = observe('http://app.example/')
+        self.assertEqual(result['observed_url'], 'https://app.example/home')
+        self.assertEqual(result['reason'], 'HTTP 200.')
+        self.assertEqual(len(result['header_checks']), 2)
+
+    @patch('secaudit.url_observation._observe_once')
+    def test_redirect_budget(self, request):
+        request.side_effect = [dict(status='Observed', reason='HTTP 302.', _redirect=f'/{n}') for n in range(4)]
+        result = observe('https://app.example/start')
+        self.assertEqual(request.call_count, 4)
+        self.assertIn('budget exhausted', result['reason'])
+
     def answers(self, *ips):
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', (ip, 443)) for ip in ips]
 

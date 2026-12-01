@@ -11,7 +11,7 @@ if (location.pathname === '/audit') {
     byId('web-option').hidden = false;
     webEnabled.checked = true;
     byId('evidence-title').textContent = 'Application audit';
-    byId('network-description').textContent = 'One anonymous HEAD request checks the hostname and path. Query, fragment and redirect destinations are excluded. Turn off the web check under Audit options for offline review.';
+    byId('network-description').textContent = 'Anonymous HEAD checks follow up to three same-host redirects on approved ports. Queries and fragments are excluded. Turn off the web check under Audit options for offline review.';
 }
 
 async function observeUrl(url) {
