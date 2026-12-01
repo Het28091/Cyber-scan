@@ -65,7 +65,7 @@ HIGH, MEDIUM or LOW value, or UNSPECIFIED when missing or unsupported.
 Choose **Run audit** on the dashboard to send an anonymous HTTPS GET or HTTP HEAD request to the
 entered hostname and path. The collector uses public IPv4 and standard HTTP or
 HTTPS ports. It discards the query and fragment, verifies TLS for HTTPS, and
-follows up to three same-origin redirects or standard same-host HTTPS upgrades. It stops before out-of-scope destinations, queries, loops or lab redirects. For successful HTTPS HTML documents it inspects up to 256 KiB of UTF-8 markup for explicit HTTP script, image, frame, media and stylesheet references. It never fetches these resources or retains their URLs. CSS, scripts and dynamically generated references are outside this check. An HTTP status is an
+follows up to three same-origin redirects or standard same-host HTTPS upgrades. It stops before out-of-scope destinations, queries, loops or lab redirects. For successful HTTPS HTML documents it streams UTF-8 markup (identity or gzip encoding) for explicit HTTP script, image, frame, media and stylesheet references. It never fetches these resources or retains their URLs. CSS, scripts and dynamically generated references are outside this check. An HTTP status is an
 observation, not a category pass. To keep the audit offline, turn off the public
 URL check in Audit options or choose Review evidence on the dashboard.
 
@@ -86,3 +86,5 @@ imported assertions to the assessor and marks missing controls as skipped.
 Passing one control cannot establish that a whole OWASP category is secure.
 
 The check ledger records cookie attribute counts without cookie names or values, and whether an HTTPS response supplied a nonempty HSTS header. The Juice Shop browser benchmark exports both the URL-only report and the combined report with the seven reviewed source findings.
+
+HTML inspection defaults to 8 MiB each of wire and decoded data, with a 15-second processing budget. Set SECAUDIT_HTML_MIB=32 before launching the dashboard for larger pages (1–64 MiB). Confirmed references survive partial reads; only complete reads can pass. The JSON check records completion, bytes and budget.
