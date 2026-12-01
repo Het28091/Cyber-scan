@@ -1,9 +1,10 @@
+import gzip
 import io
 import json
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from secaudit.mixed_content import inspect_html, MAX_HTML_BYTES
+from secaudit.mixed_content import inspect_html, CHUNK
 
 
 class MixedContentTests(unittest.TestCase):
@@ -28,14 +29,37 @@ class MixedContentTests(unittest.TestCase):
         self.assertEqual(check['status'], 'Pass')
         self.assertEqual(observation['value'], 'absent')
 
-    def test_unsupported_and_incomplete_input_is_not_a_pass(self):
-        for html, options in [
-            (b'x', {'length': MAX_HTML_BYTES + 1}), (b'x', {'encoding': 'gzip'}),
-            (b'x', {'eligible': False}), (b'x', {'length': 3}), (b'\xff', {}),
-        ]:
-            with self.subTest(options=options):
-                (check, observation), response = self.inspect(html, **options)
-                self.assertEqual(check['status'], 'Skipped')
-                self.assertIsNone(observation)
-                if options.get('length') == MAX_HTML_BYTES + 1 or 'encoding' in options or 'eligible' in options:
-                    response.read1.assert_not_called()
+    def test_large_gzip_and_plain_document(self):
+        raw = b' ' * (CHUNK * 12 - 5) + b'<img src="http://example.invalid/">'
+        for data, encoding in [(raw, 'identity'), (gzip.compress(raw), 'gzip')]:
+            (check, observation), _ = self.inspect(data, encoding=encoding)
+            self.assertTrue(check['complete'])
+            self.assertEqual(check['decoded_bytes_processed'], len(raw))
+            self.assertEqual(observation['value'], 'present')
+
+    @patch.dict('os.environ', {'SECAUDIT_HTML_MIB': '1'})
+    def test_budget_preserves_findings_and_prevents_false_pass(self):
+        for prefix in (b'<img src="http://example.invalid/">', b''):
+            raw = prefix + b' ' * (1024 * 1024 + 10)
+            for data, encoding in [(raw, 'identity'), (gzip.compress(raw), 'gzip')]:
+                (check, evidence), _ = self.inspect(data, encoding=encoding)
+                self.assertFalse(check['complete'])
+                self.assertEqual(check['decoded_bytes_processed'], 1024 * 1024)
+                self.assertEqual(check['status'], 'Finding' if prefix else 'Partial')
+                self.assertEqual(bool(evidence), bool(prefix))
+
+    def test_interrupted_or_invalid_document(self):
+        raw = b'<script src="http://example.invalid/"></script>'
+        for data, options in [(raw, {'length': 999}), (gzip.compress(raw)[:-4], {'encoding': 'gzip'}),
+                              (raw + bytes([255]), {})]:
+            (check, observation), _ = self.inspect(data, **options)
+            self.assertEqual(check['status'], 'Finding')
+            self.assertFalse(check['complete'])
+            self.assertEqual(observation['value'], 'present')
+
+    def test_unsupported_skips_without_reading(self):
+        for options in [{'encoding': 'unknown'}, {'eligible': False}]:
+            (check, observation), response = self.inspect(b'x', **options)
+            self.assertEqual(check['status'], 'Skipped')
+            self.assertIsNone(observation)
+            response.read1.assert_not_called()
