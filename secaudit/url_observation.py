@@ -1,4 +1,4 @@
-"""Collect bounded anonymous HEAD responses within the submitted host scope."""
+"""Collect bounded anonymous HTTP responses within the submitted host scope."""
 import http.client
 import ipaddress
 import os
@@ -6,6 +6,7 @@ import socket
 import ssl
 from urllib.parse import urljoin, urlsplit, urldefrag
 
+from .mixed_content import inspect_html
 from .network import PinnedHTTP
 from .security import PolicyError, canonical
 
@@ -61,13 +62,16 @@ def _observe_once(url):
             return outcome('Skipped', 'The destination is outside the public IPv4 scope.')
         conn = PinnedHTTP(host, port, str(ips[0]), 5, secure)
         try:
-            conn.request('HEAD', parsed.path or '/', headers={'User-Agent': 'SecAudit'})
+            method = 'GET' if secure else 'HEAD'
+            conn.request(method, parsed.path or '/', headers={'User-Agent': 'SecAudit'})
             response = conn.getresponse()
             header_checks = response_checks(response.getheaders(), secure)
             status = response.status
             redirect = response.getheader('Location') if status in (301, 302, 303, 307, 308) else None
             nosniff = response.getheader('X-Content-Type-Options', '').strip().lower() == 'nosniff'
             content_type = response.getheader('Content-Type', '').split(';')[0].strip().lower()
+            body_check, body_observation = inspect_html(response, secure and status == 200 and content_type == 'text/html')
+            header_checks.append(body_check)
         finally:
             conn.close()
     except ssl.SSLCertVerificationError:
@@ -77,7 +81,7 @@ def _observe_once(url):
         return outcome('Error', 'The hostname could not be resolved to IPv4.')
     except (OSError, http.client.HTTPException, UnicodeError):
         return outcome('Error', 'The connection timed out or the HTTP exchange failed.')
-    message = f'Anonymous HEAD returned HTTP {status}.'
+    message = f'Anonymous {method} returned HTTP {status}.'
     if secure:
         message += ' TLS chain and hostname verification succeeded.'
     observations = [{'rule': 'https-verification', 'value': 'verified' if secure else 'unverified',
@@ -85,6 +89,8 @@ def _observe_once(url):
     if 200 <= status < 300 and content_type in {'text/html', 'application/xhtml+xml'}:
         observations.append({'rule': 'content-type-options', 'value': 'nosniff' if nosniff else 'missing-or-invalid',
                              'evidence': 'Document response has nosniff.' if nosniff else 'Document response lacks a valid nosniff header.'})
+    if body_observation:
+        observations.append(body_observation)
     return {**outcome('Observed', message), 'observations': observations, 'header_checks': header_checks, '_redirect': redirect}
 
 def observe(url):

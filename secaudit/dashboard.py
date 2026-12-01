@@ -24,6 +24,7 @@ class BoundedHTTPServer(ThreadingHTTPServer):
 
 EVIDENCE_REVIEW_ASSETS = {
     '/audit': ('evidence-review.html', 'text/html; charset=utf-8'),
+    '/': ('evidence-review.html', 'text/html; charset=utf-8'),
     '/evidence-review': ('evidence-review.html', 'text/html; charset=utf-8'),
     '/static/evidence-review.js': ('evidence-review.js', 'text/javascript; charset=utf-8'),
     '/static/evidence-report.js': ('evidence-report.js', 'text/javascript; charset=utf-8'),
@@ -79,8 +80,8 @@ def serve(root,port=8765):
             if not self.authorized(): return
             try:
                 path=urlsplit(self.path).path
-                if path in ('/','/static/app.js','/static/style.css'):
-                    name='index.html' if path=='/' else path.split('/')[-1]
+                if path in ('/workspace','/static/app.js','/static/style.css'):
+                    name='index.html' if path=='/workspace' else path.split('/')[-1]
                     kind={'index.html':'text/html; charset=utf-8','app.js':'text/javascript; charset=utf-8','style.css':'text/css; charset=utf-8'}[name]
                     self.send((static/name).read_bytes(),kind);return
                 if path in EVIDENCE_REVIEW_ASSETS:

@@ -61,7 +61,7 @@ class UrlObservationTests(unittest.TestCase):
         connection.getresponse.return_value.status = 302
         result = observe('https://app.example/account')
         transport.assert_called_once_with('app.example', 443, '93.184.216.34', 5, True)
-        connection.request.assert_called_once_with('HEAD', '/account', headers={'User-Agent': 'SecAudit'})
+        connection.request.assert_called_once_with('GET', '/account', headers={'User-Agent': 'SecAudit'})
         connection.getresponse.return_value.read.assert_not_called()
         self.assertEqual(result['status'], 'Observed')
         self.assertIn('302', result['reason'])

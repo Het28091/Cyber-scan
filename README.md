@@ -42,7 +42,7 @@ Use Python 3.11–3.14. Initial setup needs internet for missing packages. There
 no model download or AI service to configure.
 
 Open **http://127.0.0.1:8765**, use username `operator` and the session password
-printed in the terminal. Choose **Review evidence** to build a local OWASP Top 10:2025
+printed in the terminal. The opening screen accepts one URL. Use **Assessment workspace** for existing runs and advanced assessments. Choose **Review evidence** there to build a local OWASP Top 10:2025
 report from a URL and optional evidence JSON. [Evidence format and lab walkthrough](docs/EVIDENCE_REVIEW.md).
 
 **New assessment** accepts a Linux source path or ZIP and

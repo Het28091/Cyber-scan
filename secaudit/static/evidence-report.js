@@ -24,6 +24,8 @@ const controls = [
     ['A09', 'alert-delivery', 'Delivery of an expected test alert', 'delivered', 'undelivered', 'Repair the alert route and verify delivery.'],
     ['A10', 'failure-rollback', 'Rollback after a failed transaction', 'rolled-back', 'partial-write', 'Restore transaction atomicity and repeat the failure-path test.'],
 ];
+controls.push(['A04', 'http-resource-reference', 'Explicit HTTP resource references', 'absent', 'present',
+    'Serve embedded resources over HTTPS and update their references in the page.']);
 export const controlGuide = controls.map(([category, rule, name, pass, fail]) =>
     ({category, rule, name, pass, fail}));
 

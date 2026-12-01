@@ -7,11 +7,11 @@ const reportPanel = byId('evidence-report');
 const submit = byId('build-evidence-report');
 let report;
 const webEnabled = byId('web-enabled');
-if (location.pathname === '/audit') {
+if (location.pathname !== '/evidence-review') {
     byId('web-option').hidden = false;
     webEnabled.checked = true;
     byId('evidence-title').textContent = 'Application audit';
-    byId('network-description').textContent = 'Anonymous HEAD checks follow up to three same-host redirects on approved ports. Queries and fragments are excluded. Turn off the web check under Audit options for offline review.';
+    byId('network-description').textContent = 'Anonymous HTTPS GET or HTTP HEAD checks follow up to three same-host redirects on approved ports. Queries and fragments are excluded. Turn off the web check under Audit options for offline review.';
 }
 
 async function observeUrl(url) {

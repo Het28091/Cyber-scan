@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def verify_evidence_review(page, origin, artifacts):
     requests = []
     page.on('request', lambda request: requests.append((request.method, request.url)))
-    page.goto(origin)
+    page.goto(origin + '/workspace')
     page.get_by_role('link', name='Review evidence', exact=True).click()
     page.get_by_label('Application URL').fill('https://example.invalid/app?omit=sample#section')
     page.get_by_role('button', name='Run audit').click()
@@ -100,7 +100,6 @@ def verify_evidence_review(page, origin, artifacts):
 
     # Exercise the default URL form using a destination rejected before TCP.
     page.goto(origin)
-    page.get_by_role('link', name='Run audit', exact=True).click()
     page.get_by_label('Application URL').fill('https://127.0.0.1/')
     page.get_by_role('button', name='Run audit').click()
     expect(page.locator('#audit-checks')).to_contain_text('outside the public IPv4 scope')
@@ -163,7 +162,7 @@ def main():
                 evidence_page.close()
 
                 page.on('pageerror', lambda error: errors.append(str(error)))
-                page.goto(f'http://127.0.0.1:{port}')
+                page.goto(f'http://127.0.0.1:{port}/workspace')
                 expect(page.locator('#version')).to_have_text('v'+__version__)
                 expect(page.locator('#recent-runs')).to_contain_text('No runs yet')
                 page.locator('#new-scan').focus()
@@ -357,7 +356,7 @@ def main():
                 assert startup[2].startswith('Session password: '), 'Dashboard restart failed'
                 context=browser.new_context(http_credentials={'username':'operator','password':startup[2].split(': ',1)[1]})
                 page=context.new_page();page.on('pageerror',lambda error:errors.append(str(error)))
-                page.goto(f'http://127.0.0.1:{port}')
+                page.goto(f'http://127.0.0.1:{port}/workspace')
                 expect(page.locator('#all-runs .run-name')).to_have_count(expected_runs)
                 page.locator('#new-scan').click()
                 expect(page.get_by_role('combobox',name='Saved profile',exact=True)).to_contain_text('Owned offline fixture')

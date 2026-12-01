@@ -62,10 +62,10 @@ HIGH, MEDIUM or LOW value, or UNSPECIFIED when missing or unsupported.
 
 ## URL-only observation
 
-Choose **Run audit** on the dashboard to send an anonymous HEAD request to the
+Choose **Run audit** on the dashboard to send an anonymous HTTPS GET or HTTP HEAD request to the
 entered hostname and path. The collector uses public IPv4 and standard HTTP or
 HTTPS ports. It discards the query and fragment, verifies TLS for HTTPS, and
-follows up to three same-origin redirects or standard same-host HTTPS upgrades. It stops before out-of-scope destinations, queries, loops or lab redirects. Response bodies are never read. An HTTP status is an
+follows up to three same-origin redirects or standard same-host HTTPS upgrades. It stops before out-of-scope destinations, queries, loops or lab redirects. For successful HTTPS HTML documents it inspects up to 256 KiB of UTF-8 markup for explicit HTTP script, image, frame, media and stylesheet references. It never fetches these resources or retains their URLs. CSS, scripts and dynamically generated references are outside this check. An HTTP status is an
 observation, not a category pass. To keep the audit offline, turn off the public
 URL check in Audit options or choose Review evidence on the dashboard.
 
